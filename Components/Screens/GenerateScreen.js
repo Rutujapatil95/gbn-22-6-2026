@@ -15,6 +15,7 @@ import {
   Animated,
   ImageBackground,
   Share,
+  Linking,
 } from 'react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,6 +55,7 @@ const GenerateScreen = ({ navigation }) => {
   const [websites, setWebsites] = useState([]);
   const [selectedHtml, setSelectedHtml] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [skipVerification, setSkipVerification] = useState(false); // 🔄 TEMPORARY BYPASS
   const fadeAnim = useRef(new Animated.Value(0));
   const scaleAnim = useRef(new Animated.Value(0.95));
 
@@ -485,6 +487,14 @@ const GenerateScreen = ({ navigation }) => {
         setMyWebsite(res.data.website);
       }
       await fetchMyWebsite();
+
+      // 🔄 TEMPORARY BYPASS - Skip verification and navigate
+      if (skipVerification) {
+        console.log('⏭️ Skipping verification, navigating to Dashboard...');
+        setSkipVerification(false);
+        navigation.navigate('Dashboard');
+        return;
+      }
     } catch (err) {
       console.log('Save error:', err.response?.data || err.message || err);
       alert('Unable to save website. Please try again.');
@@ -967,6 +977,22 @@ const GenerateScreen = ({ navigation }) => {
           )}
         </TouchableOpacity>
 
+        {/* 🔄 TEMPORARY BYPASS - Skip Email Verification */}
+        <TouchableOpacity
+          style={[
+            styles.bypassButton,
+            skipVerification && styles.bypassButtonActive,
+            isSmallScreen && styles.generateButtonSmall,
+          ]}
+          onPress={() => setSkipVerification(!skipVerification)}
+        >
+          <Text style={styles.bypassButtonText}>
+            {skipVerification
+              ? '✅ Skip Verification: ON'
+              : '⏭️ Skip Verification (Temporary)'}
+          </Text>
+        </TouchableOpacity>
+
         {websites.length > 0 && (
           <>
             <Text style={styles.optionsTitle}>Choose one design</Text>
@@ -1187,6 +1213,29 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '900',
     fontSize: 16,
+    letterSpacing: 0.3,
+  },
+  // 🔄 TEMPORARY BYPASS BUTTON STYLES
+  bypassButton: {
+    backgroundColor: '#ea580c',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 2,
+    borderColor: '#dc2626',
+    opacity: 0.7,
+  },
+  bypassButtonActive: {
+    backgroundColor: '#dc2626',
+    opacity: 1,
+    borderColor: '#991b1b',
+  },
+  bypassButtonText: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontSize: 14,
     letterSpacing: 0.3,
   },
   optionsTitle: {

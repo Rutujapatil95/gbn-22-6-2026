@@ -17,7 +17,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASE_URL } from '@env';
 
-const rawApiUrl = BASE_URL ;
+const rawApiUrl = BASE_URL;
 const API_URL = rawApiUrl.startsWith('http')
   ? rawApiUrl
   : `http://${rawApiUrl}`;
@@ -71,6 +71,9 @@ export default function RegisterScreen({ navigation }) {
   const [selectedCity, setSelectedCity] = useState('');
   const [filteredChapters, setFilteredChapters] = useState([]);
   const [cityDropdownVisible, setCityDropdownVisible] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
+  const [showApps, setShowApps] = useState(false);
+  const [showUpload, setShowUpload] = useState(false);
 
   const LOCAL_CHAPTERS = [
     { _id: '1', name: 'Mumbai Chapter', city: 'Mumbai' },
@@ -351,8 +354,9 @@ export default function RegisterScreen({ navigation }) {
     }
   };
   const isStep1Valid = () => {
+    // 🔄 TEMPORARY BYPASS - Allow Next without email verification
     return (
-      form.name.trim() && form.email.trim() && form.mobile.trim() && otpVerified
+      form.name.trim() && form.email.trim() && form.mobile.trim() // Removed: && otpVerified
     );
   };
 
@@ -563,23 +567,26 @@ export default function RegisterScreen({ navigation }) {
       }).start();
     });
   };
-  // Open UPI apps
-  const openUPIApp = app => {
-    let url = '';
 
-    switch (app) {
-      case 'gpay':
-        url = 'tez://';
-        break;
-      case 'phonepe':
-        url = 'phonepe://';
-        break;
-      case 'paytm':
-        url = 'paytmmp://';
-        break;
+  const openUPI = async () => {
+    const upiUrl =
+      'upi://pay?pa=MAB.037327062150003@AXISBANK&pn=GBN Social Association&am=1132&cu=INR&tn=GBN Membership Fee';
+
+    try {
+      const supported = await Linking.canOpenURL(upiUrl);
+
+      if (supported) {
+        await Linking.openURL(upiUrl);
+      } else {
+        Alert.alert(
+          'UPI Not Found',
+          'Please install Google Pay, PhonePe, Paytm or BHIM',
+        );
+      }
+    } catch (error) {
+      console.log(error);
+      Alert.alert('Error', 'Unable to open UPI app');
     }
-
-    Linking.openURL(url).catch(() => Alert.alert('App not installed'));
   };
 
   // Upload Screenshot
@@ -882,58 +889,144 @@ export default function RegisterScreen({ navigation }) {
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>💳 Complete Payment</Text>
 
-            {/* 🔥 QR CODE */}
-            <Text style={styles.label}>Scan & Pay</Text>
+            {/* � PAYMENT CARD */}
+            <TouchableOpacity
+              style={styles.paymentAccordion}
+              onPress={() => setShowPayment(!showPayment)}
+            >
+              <View>
+                <Text style={styles.paymentAccordionTitle}>
+                  💳 Membership Payment
+                </Text>
 
-            <Image
-              source={require('../Images/scanner.jpeg')}
-              style={styles.qrImage}
-            />
+                <Text style={styles.paymentAccordionSub}>
+                  UPI • QR • PhonePe • GPay
+                </Text>
+              </View>
 
-            {/* 🔥 UPI APPS */}
-            <Text style={styles.label}>Pay using UPI Apps</Text>
-
-            <View style={styles.upiContainer}>
-              <TouchableOpacity onPress={() => openUPIApp('gpay')}>
-                <Image
-                  source={require('../Images/gpay.png')}
-                  style={styles.upiIcon}
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => openUPIApp('phonepe')}>
-                <Image
-                  source={require('../Images/phonepay.png')}
-                  style={styles.upiIcon}
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => openUPIApp('paytm')}>
-                <Image
-                  source={require('../Images/paytm.png')}
-                  style={styles.upiIcon}
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* 🔥 Upload Screenshot */}
-            <Text style={styles.label}>
-              Upload Payment Screenshot (optional)
-            </Text>
-
-            <TouchableOpacity style={styles.upload} onPress={pickPaymentImage}>
-              <Text>
-                {paymentImage
-                  ? '✔ Screenshot Selected'
-                  : 'Upload Screenshot (optional)'}
-              </Text>
+              <Icon
+                name={showPayment ? 'chevron-up' : 'chevron-down'}
+                size={24}
+                color="#0B3D2E"
+              />
             </TouchableOpacity>
 
-            {paymentImage?.uri && (
-              <Image
-                source={{ uri: paymentImage.uri }}
-                style={styles.paymentPreview}
+            {showPayment && (
+              <View style={styles.paymentContainer}>
+                <View style={styles.paymentHero}>
+                  <Text style={styles.paymentHeroTitle}>
+                    Membership Payment
+                  </Text>
+
+                  <Text style={styles.paymentHeroSub}>Secure UPI Payment</Text>
+                </View>
+
+                <View style={styles.qrCard}>
+                  <Image
+                    source={require('../Images/gbnscanner.jpg')}
+                    style={styles.qrImage}
+                    resizeMode="contain"
+                  />
+
+                  <Text style={styles.amountTitle}>Membership Fee</Text>
+
+                  <Text style={styles.amountValue}>₹959 + 18% GST</Text>
+
+                  <Text style={styles.totalAmount}>Total Payable: ₹1132</Text>
+
+                  <Text style={styles.scanTitle}>Scan QR Code To Pay</Text>
+                </View>
+
+                <View style={styles.upiCard}>
+                  <Text style={styles.upiLabel}>UPI ID</Text>
+
+                  <Text selectable style={styles.upiText}>
+                    MAB.037327062150003@AXISBANK
+                  </Text>
+
+                  <TouchableOpacity
+                    style={styles.copyButton}
+                    onPress={() => {
+                      Alert.alert('UPI ID', 'MAB.037327062150003@AXISBANK');
+                    }}
+                  >
+                    <Text style={styles.copyText}>Copy UPI ID</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.paymentAccordion}
+                  onPress={() => setShowApps(!showApps)}
+                >
+                  <Text style={styles.paymentAccordionTitle}>
+                    Choose Payment App
+                  </Text>
+
+                  <Icon
+                    name={showApps ? 'chevron-up' : 'chevron-down'}
+                    size={22}
+                    color="#0B3D2E"
+                  />
+                </TouchableOpacity>
+
+                {showApps && (
+                  <View style={styles.appsContainer}>
+                    <TouchableOpacity style={styles.appItem} onPress={openUPI}>
+                      <Text style={styles.appText}>🟢 Google Pay</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.appItem} onPress={openUPI}>
+                      <Text style={styles.appText}>🟣 PhonePe</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.appItem} onPress={openUPI}>
+                      <Text style={styles.appText}>🔵 Paytm</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.appItem} onPress={openUPI}>
+                      <Text style={styles.appText}>🟠 BHIM UPI</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* 🔥 Upload Screenshot */}
+            <TouchableOpacity
+              style={styles.paymentAccordion}
+              onPress={() => setShowUpload(!showUpload)}
+            >
+              <Text style={styles.paymentAccordionTitle}>
+                Upload Payment Proof
+              </Text>
+
+              <Icon
+                name={showUpload ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color="#0B3D2E"
               />
+            </TouchableOpacity>
+
+            {showUpload && (
+              <>
+                <TouchableOpacity
+                  style={styles.upload}
+                  onPress={pickPaymentImage}
+                >
+                  <Text>
+                    {paymentImage
+                      ? '✔ Screenshot Selected'
+                      : 'Upload Screenshot (optional)'}
+                  </Text>
+                </TouchableOpacity>
+
+                {paymentImage?.uri && (
+                  <Image
+                    source={{ uri: paymentImage.uri }}
+                    style={styles.paymentPreview}
+                  />
+                )}
+              </>
             )}
 
             {/* BUTTONS */}
@@ -1374,8 +1467,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   qrImage: {
-    width: 200,
-    height: 200,
+    width: 300,
+    height: 300,
+    alignSelf: 'center',
     alignSelf: 'center',
     marginVertical: 20,
   },
@@ -1402,5 +1496,249 @@ const styles = StyleSheet.create({
     marginTop: 15,
     fontWeight: 'bold',
     color: '#0B3D2E',
+  },
+
+  // 💳 PAYMENT CARD STYLES
+  paymentCard: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    padding: 20,
+    marginVertical: 20,
+    alignItems: 'center',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+
+  paymentTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#2F4F1E',
+    marginBottom: 15,
+  },
+
+  scanText: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginTop: 10,
+    color: '#333',
+  },
+
+  upiBox: {
+    width: '100%',
+    marginTop: 15,
+    backgroundColor: '#F5F5F5',
+    padding: 12,
+    borderRadius: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: '#2F4F1E',
+  },
+
+  upiLabel: {
+    color: '#666',
+    marginBottom: 5,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  upiId: {
+    color: '#000',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+
+  payButton: {
+    backgroundColor: '#2F4F1E',
+    marginTop: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    width: '100%',
+    alignItems: 'center',
+  },
+
+  payButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  paymentContainer: {
+    marginTop: 15,
+  },
+
+  paymentHeader: {
+    backgroundColor: '#0B3D2E',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 20,
+  },
+
+  paymentHeaderTitle: {
+    color: '#fff',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+
+  paymentHeaderSubTitle: {
+    color: '#d8e6dd',
+    marginTop: 4,
+  },
+
+  qrCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 20,
+    alignItems: 'center',
+    elevation: 5,
+    marginBottom: 15,
+  },
+
+  qrImage: {
+    width: 250,
+    height: 250,
+  },
+
+  scanTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0B3D2E',
+    marginTop: 10,
+  },
+
+  scanSubtitle: {
+    color: '#666',
+    marginTop: 5,
+  },
+
+  upiCard: {
+    backgroundColor: '#F8FAF9',
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E2ECE6',
+  },
+
+  upiLabel: {
+    color: '#777',
+    fontSize: 12,
+    marginBottom: 8,
+  },
+
+  upiText: {
+    color: '#111',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+
+  copyButton: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    backgroundColor: '#EAF3ED',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+
+  copyText: {
+    color: '#0B3D2E',
+    fontWeight: '700',
+  },
+
+  payNowButton: {
+    backgroundColor: '#2F4F1E',
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+
+  payNowText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 16,
+  },
+  paymentAccordion: {
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    padding: 18,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#E2ECE6',
+    elevation: 3,
+  },
+
+  paymentAccordionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0B3D2E',
+  },
+
+  paymentAccordionSub: {
+    color: '#777',
+    marginTop: 4,
+    fontSize: 13,
+  },
+  paymentHero: {
+    backgroundColor: '#0B3D2E',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 15,
+  },
+
+  paymentHeroTitle: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: '800',
+  },
+
+  paymentHeroSub: {
+    color: '#DCE8E2',
+    marginTop: 5,
+  },
+
+  appsContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2ECE6',
+    marginBottom: 15,
+  },
+
+  appItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F1F1',
+  },
+
+  appText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0B3D2E',
+  },
+  amountTitle: {
+    fontSize: 16,
+    color: '#666',
+    marginTop: 10,
+  },
+
+  amountValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0B3D2E',
+    marginTop: 4,
+  },
+
+  totalAmount: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#2F4F1E',
+    marginTop: 8,
+    marginBottom: 10,
   },
 });
