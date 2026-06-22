@@ -38,9 +38,7 @@ const ProfileScreen = ({ route }) => {
 
   const fetchProfile = async () => {
     try {
-      const response = await axios.get(
-        `${BASE_URL}member/${userId}`,
-      );
+      const response = await axios.get(`${BASE_URL}member/${userId}`);
 
       console.log('FULL API RESPONSE:', JSON.stringify(response.data, null, 2));
 
@@ -49,9 +47,19 @@ const ProfileScreen = ({ route }) => {
 
         setUser(userData);
 
-        setProfileImage(userData?.profileImage || null);
+        if (userData?.profileImage) {
+          setProfileImage(
+            BASE_URL.replace('/api/', '/') +
+              userData.profileImage.replace(/\\/g, '/'),
+          );
+        }
 
-        setCoverImage(userData?.coverImage || null);
+        if (userData?.coverImage) {
+          setCoverImage(
+            BASE_URL.replace('/api/', '/') +
+              userData.coverImage.replace(/\\/g, '/'),
+          );
+        }
       }
     } catch (error) {
       console.log(
@@ -184,7 +192,7 @@ const ProfileScreen = ({ route }) => {
           <View style={styles.overlay} />
 
           <View style={styles.profileWrapper}>
-            <TouchableOpacity activeOpacity={0.9} onPress={pickProfileImage}>
+            <View>
               {profileImage ? (
                 <Image
                   source={{ uri: profileImage }}
@@ -198,7 +206,7 @@ const ProfileScreen = ({ route }) => {
                   style={styles.profileImage}
                 />
               )}
-            </TouchableOpacity>
+            </View>
 
             {/* ONLINE DOT */}
           </View>
@@ -338,9 +346,7 @@ const ProfileScreen = ({ route }) => {
           <Text style={styles.aboutTitle}>About</Text>
 
           <Text style={styles.aboutText}>
-            {user?.aboutBusiness ||
-              user?.uniqueBusiness ||
-              'Professional entrepreneur focused on business networking and premium services.'}
+            {user?.uniqueBusiness || 'Not Added'}
           </Text>
         </View>
 
@@ -358,8 +364,8 @@ const ProfileScreen = ({ route }) => {
         <DropdownCard title="Business Details">
           {renderInfo('Industry', user?.industry, '🏭')}
           {renderInfo('Business Category', user?.businessCategory, '💼')}
-          {renderInfo('Business Type', user?.businessType, '🏢')}
-          {renderInfo('Business Started', user?.businessStarted, '📅')}
+          {/* {renderInfo('Business Type', user?.businessType, '🏢')}
+          {renderInfo('Business Started', user?.businessStarted, '📅')} */}
 
           {renderInfo('Products', user?.products, '📦')}
           {renderInfo('Price Range', user?.priceRange, '💵')}
@@ -371,12 +377,12 @@ const ProfileScreen = ({ route }) => {
 
         <DropdownCard title="Professional Details">
           {renderInfo('Expertise', user?.expertise, '⭐')}
-          {renderInfo('Specialization', user?.specialization, '🎯')}
+          {/* {renderInfo('Specialization', user?.specialization, '🎯')} */}
           {renderInfo('Achievements', user?.achievements, '🏆')}
           {renderInfo('Professional Values', user?.professionalValues, '🤝')}
-          {renderInfo('Long Term Vision', user?.longTermVision, '🚀')}
+          {/* {renderInfo('Long Term Vision', user?.longTermVision, '🚀')} */}
           {renderInfo('Growth Opportunities', user?.growthOpportunities, '📈')}
-          {renderInfo('Business Challenges', user?.businessChallenges, '⚡')}
+          {/* {renderInfo('Business Challenges', user?.businessChallenges, '⚡')} */}
         </DropdownCard>
 
         {/* NETWORK */}
@@ -385,16 +391,16 @@ const ProfileScreen = ({ route }) => {
           {renderInfo('Connect Reason', user?.connectReason, '🔗')}
           {renderInfo('Collaboration Type', user?.collaborationType, '🤝')}
           {renderInfo('Preferred Cities', user?.preferredCities, '🏙️')}
-          {renderInfo('Franchise Partner', user?.franchisePartner, '🏬')}
+          {/* {renderInfo('Franchise Partner', user?.franchisePartner, '🏬')} */}
         </DropdownCard>
 
         {/* BUSINESS INTEREST */}
 
-        <DropdownCard title="Business Interests">
+        {/* <DropdownCard title="Business Interests">
           {renderArray('Looking For', user?.lookingFor, '🔍')}
           {renderArray('Sell Type', user?.sellType, '🛍️')}
           {renderArray('What We Do', user?.whatWeDo, '💡')}
-        </DropdownCard>
+        </DropdownCard> */}
 
         {/* SOCIAL */}
 
@@ -415,6 +421,41 @@ const ProfileScreen = ({ route }) => {
             onPress={() => {
               if (user?.linkedin) {
                 Linking.openURL(user.linkedin);
+              }
+            }}
+          >
+            {renderInfo('LinkedIn', user?.linkedin, '💼')}
+          </TouchableOpacity>
+        </DropdownCard>
+        <DropdownCard title="Social Presence">
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              if (user?.instagram) {
+                let url = user.instagram;
+
+                if (!url.startsWith('http')) {
+                  url = `https://instagram.com/${url.replace('@', '')}`;
+                }
+
+                Linking.openURL(url);
+              }
+            }}
+          >
+            {renderInfo('Instagram', user?.instagram, '📸')}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              if (user?.linkedin) {
+                let url = user.linkedin;
+
+                if (!url.startsWith('http')) {
+                  url = `https://${url}`;
+                }
+
+                Linking.openURL(url);
               }
             }}
           >

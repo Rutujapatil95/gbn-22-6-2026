@@ -24,6 +24,7 @@ const { width, height } = Dimensions.get('window');
 
 const SelectChapterScreen = ({ navigation }) => {
   const [cities, setCities] = useState([]);
+  const dropdownRef = useRef(null);
   const [selectedCity, setSelectedCity] = useState(null);
 
   const [chapters, setChapters] = useState([]);
@@ -238,24 +239,21 @@ const SelectChapterScreen = ({ navigation }) => {
 
           <View style={styles.dropdownContainer}>
             <Text style={styles.dropdownLabel}>Choose Your City</Text>
-
-            <Dropdown
-              style={styles.dropdown}
-              placeholderStyle={styles.placeholderStyle}
-              selectedTextStyle={styles.selectedTextStyle}
-              data={cities}
-              maxHeight={300}
-              labelField="label"
-              valueField="value"
-              placeholder="Select City"
-              value={selectedCity}
-              onChange={item => {
-                getChapters(item.value);
-              }}
-              renderRightIcon={() => (
-                <Text style={{ fontSize: 20, color: '#17310F' }}>⌄</Text>
-              )}
-            />
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => dropdownRef.current?.open()}
+            >
+              <Dropdown
+                ref={dropdownRef}
+                style={styles.dropdown}
+                data={cities}
+                labelField="label"
+                valueField="value"
+                placeholder="Select City"
+                value={selectedCity}
+                onChange={item => getChapters(item.value)}
+              />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -517,23 +515,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  dropdown: {
-    height: 58,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-
-    elevation: 4,
-  },
+dropdown: {
+  width: '100%',
+  height: 58,
+  backgroundColor: '#FFFFFF',
+  borderRadius: 18,
+  paddingHorizontal: 18,
+},
 
   placeholderStyle: {
     color: '#6B7280',

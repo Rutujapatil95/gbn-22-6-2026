@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  memo,
+  useRef,
+} from 'react';
 
 import {
   View,
@@ -22,9 +29,89 @@ import { launchImageLibrary } from 'react-native-image-picker';
 
 // const BASE_URL = 'http://192.168.14.149:5001';
 
-const EditProfileScreen = () => {
-  const [expandedSection, setExpandedSection] = useState(null);
+// Uncontrolled TextInput component with ref - NEVER re-renders
+const TextInputField = memo(
+  ({ label, defaultValue, multiline, onChangeText, inputRef }) => {
+    return (
+      <View style={{ marginBottom: 16 }}>
+        <Text style={styles.label}>{label}</Text>
 
+        <TextInput
+          ref={inputRef}
+          style={[styles.input, multiline && { height: 110, paddingTop: 14 }]}
+          defaultValue={defaultValue}
+          multiline={multiline}
+          editable={true}
+          scrollEnabled={multiline}
+          selectTextOnFocus={false}
+          autoCorrect={false}
+          autoCapitalize="none"
+          textAlignVertical={multiline ? 'top' : 'center'}
+          placeholder={`Enter ${label}`}
+          placeholderTextColor="#9CA3AF"
+          onChangeText={onChangeText}
+          blurOnSubmit={false}
+        />
+      </View>
+    );
+  },
+  () => true, // Always return true - NEVER re-render this component
+);
+
+const EditProfileScreen = () => {
+  // Use ref to store form values during editing to prevent state updates on every keystroke
+  const formValuesRef = useRef({
+    name: '',
+    email: '',
+    mobile: '',
+    companyName: '',
+    tagline: '',
+    businessCategory: '',
+    industry: '',
+    website: '',
+    uniqueBusiness: '',
+    professionalValues: '',
+    expertise: '',
+    achievements: '',
+    connectReason: '',
+    collaborationType: '',
+    growthOpportunities: '',
+    preferredCities: '',
+    products: '',
+    priceRange: '',
+    minimumOrder: '',
+    serviceAreas: '',
+    instagram: '',
+    linkedin: '',
+  });
+
+  // Store TextInput component refs
+  const inputRefs = useRef({
+    name: null,
+    email: null,
+    mobile: null,
+    companyName: null,
+    tagline: null,
+    businessCategory: null,
+    industry: null,
+    website: null,
+    uniqueBusiness: null,
+    professionalValues: null,
+    expertise: null,
+    achievements: null,
+    connectReason: null,
+    collaborationType: null,
+    growthOpportunities: null,
+    preferredCities: null,
+    products: null,
+    priceRange: null,
+    minimumOrder: null,
+    serviceAreas: null,
+    instagram: null,
+    linkedin: null,
+  });
+
+  const [expandedSection, setExpandedSection] = useState(null);
   const [profileImage, setProfileImage] = useState(null);
 
   const [coverImage, setCoverImage] = useState(null);
@@ -78,26 +165,60 @@ const EditProfileScreen = () => {
       const user = res.data.data;
 
       setUserId(user._id);
+      console.log('PROFILE IMAGE DB:', user.profileImage);
+      console.log('COVER IMAGE DB:', user.coverImage);
 
+      // Update state
       setProfileForm({
         ...profileForm,
         ...user,
       });
 
+      // Also update formValuesRef for consistency
+      formValuesRef.current = {
+        ...formValuesRef.current,
+        ...user,
+      };
+
+      // Update refs with user data
+      Object.keys(inputRefs.current).forEach(key => {
+        if (inputRefs.current[key] && user[key]) {
+          inputRefs.current[key].setNativeProps({ text: user[key] });
+        }
+      });
+
       if (user.profileImage) {
-        setProfileImage(user.profileImage);
+        const profileUrl =
+          BASE_URL.replace('/api/', '/') +
+          user.profileImage.replace(/\\/g, '/');
+
+        console.log('PROFILE URL:', profileUrl);
+
+        setProfileImage(profileUrl);
       }
 
       if (user.coverImage) {
-        setCoverImage(user.coverImage);
+        const coverUrl =
+          BASE_URL.replace('/api/', '/') + user.coverImage.replace(/\\/g, '/');
+
+        console.log('COVER URL:', coverUrl);
+
+        setCoverImage(coverUrl);
       }
     } catch (err) {
       console.log(err);
     }
   };
 
+  const handleInputChange = useCallback((key, text) => {
+    // Store in ref - NO state update = NO parent re-render = keyboard stays open
+    formValuesRef.current[key] = text;
+  }, []);
+
   const completion = useMemo(() => {
-    const values = Object.values(profileForm);
+    // Merge state and ref values for accurate completion calculation
+    const mergedForm = { ...profileForm, ...formValuesRef.current };
+    const values = Object.values(mergedForm);
 
     const filled = values.filter(
       item => item && item.toString().trim() !== '',
@@ -137,10 +258,10 @@ const EditProfileScreen = () => {
     const fields = sectionFields[sectionKey] || [];
     if (fields.length === 0) return 0;
 
-    const filledFields = fields.filter(
-      field =>
-        profileForm[field] && profileForm[field].toString().trim() !== '',
-    ).length;
+    const filledFields = fields.filter(field => {
+      const mergedForm = { ...profileForm, ...formValuesRef.current };
+      return mergedForm[field] && mergedForm[field].toString().trim() !== '';
+    }).length;
 
     return Math.floor((filledFields / fields.length) * 100);
   };
@@ -173,108 +294,330 @@ const EditProfileScreen = () => {
     );
   };
 
-  const saveProfile = async () => {
+  const saveProfile = async (retryCount = 0) => {
     try {
+      console.log('🔄 [SAVE START] Starting profile save process...');
       setSaving(true);
 
       const token = await AsyncStorage.getItem('accessToken');
+      console.log(
+        '🔑 [TOKEN CHECK] Token retrieved:',
+        token ? 'YES ✓' : 'NO ✗',
+      );
+      console.log('🔑 [TOKEN LENGTH]:', token?.length || 0);
+
+      if (!token) {
+        console.log('❌ [TOKEN ERROR] No token found in AsyncStorage');
+        Alert.alert(
+          'Error',
+          'No authentication token found. Please login again.',
+        );
+        return;
+      }
+
+      if (!BASE_URL) {
+        console.log('❌ [URL ERROR] BASE_URL is not defined');
+        Alert.alert('Error', 'API endpoint not configured. Contact support.');
+        return;
+      }
 
       const formData = new FormData();
 
-      Object.keys(profileForm).forEach(key => {
-        formData.append(key, profileForm[key] || '');
+      // Get values from ref (typed during editing) and merge with state
+      const finalFormData = {
+        ...profileForm,
+        ...formValuesRef.current,
+      };
+
+      console.log('📤 [SAVING PROFILE] Attempt:', retryCount + 1);
+      console.log('🌐 [BASE_URL]:', BASE_URL);
+      console.log(
+        '🔑 [TOKEN]:',
+        token ? token.substring(0, 20) + '...' : 'NO TOKEN',
+      );
+      console.log('📋 [FORM DATA BEFORE MERGE]:', profileForm);
+      console.log('📝 [FORM DATA FROM REF]:', formValuesRef.current);
+      console.log('✅ [FINAL FORM DATA]:', finalFormData);
+
+      const fieldsCount = Object.keys(finalFormData).length;
+      console.log('📊 [TOTAL FIELDS]:', fieldsCount);
+
+      const payload = {
+        name: finalFormData.name,
+        email: finalFormData.email,
+        mobile: finalFormData.mobile,
+        companyName: finalFormData.companyName,
+        tagline: finalFormData.tagline,
+        businessCategory: finalFormData.businessCategory,
+        industry: finalFormData.industry,
+        website: finalFormData.website,
+        uniqueBusiness: finalFormData.uniqueBusiness,
+        professionalValues: finalFormData.professionalValues,
+        expertise: finalFormData.expertise,
+        achievements: finalFormData.achievements,
+        collaborationType: finalFormData.collaborationType,
+        growthOpportunities: finalFormData.growthOpportunities,
+        connectReason: finalFormData.connectReason,
+        preferredCities: finalFormData.preferredCities,
+        products: finalFormData.products,
+        priceRange: finalFormData.priceRange,
+        minimumOrder: finalFormData.minimumOrder,
+        serviceAreas: finalFormData.serviceAreas,
+        instagram: finalFormData.instagram,
+        linkedin: finalFormData.linkedin,
+      };
+
+      Object.keys(payload).forEach(key => {
+        formData.append(key, payload[key] || '');
       });
 
-      if (profileImage) {
+      if (profileImage && !profileImage.startsWith('http')) {
+        console.log(
+          '🖼️  [PROFILE IMAGE] Adding profile image:',
+          profileImage.substring(0, 50),
+        );
         formData.append('profileImage', {
           uri: profileImage,
           type: 'image/jpeg',
           name: 'profile.jpg',
         });
+      } else {
+        console.log('🖼️  [PROFILE IMAGE] No new profile image to upload');
       }
 
-      if (coverImage) {
+      if (coverImage && !coverImage.startsWith('http')) {
+        console.log(
+          '🎨 [COVER IMAGE] Adding cover image:',
+          coverImage.substring(0, 50),
+        );
         formData.append('coverImage', {
           uri: coverImage,
           type: 'image/jpeg',
           name: 'cover.jpg',
         });
+      } else {
+        console.log('🎨 [COVER IMAGE] No new cover image to upload');
       }
 
-      await axios.put(`${BASE_URL}member/profile`, formData, {
+      const apiUrl = `${BASE_URL}member/profile`;
+      console.log('📡 [API URL]:', apiUrl);
+      console.log('📡 [REQUEST METHOD]: PUT');
+      console.log('📡 [REQUEST TIMEOUT]: 30000ms');
+      console.log('📡 [CONTENT TYPE]: multipart/form-data');
+      console.log(
+        '📡 [AUTH HEADER]: Bearer ' + token?.substring(0, 20) + '...',
+      );
+
+      const response = await axios.put(apiUrl, formData, {
+        timeout: 120000,
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'multipart/form-data',
         },
       });
+      console.log('🚀 [REQUEST SENDING] Making PUT request to:', apiUrl);
+
+      console.log('✅ [SUCCESS RESPONSE] Response received:', response.data);
+      console.log('✅ [STATUS CODE]:', response.status);
+      console.log('✅ [STATUS TEXT]:', response.statusText);
+
+      // Update state after successful save
+      setProfileForm(finalFormData);
+      formValuesRef.current = { ...finalFormData };
 
       Alert.alert('Success', 'Profile updated successfully');
     } catch (error) {
-      console.log(error);
-      Alert.alert('Error', 'Failed to update profile');
-    } finally {
-      setSaving(false);
-    }
-  };
-  const deleteProfile = async () => {
-    Alert.alert(
-      'Delete Account',
-      'Do you really want to delete your account?',
-      [
+      console.log('\n❌❌❌ [ERROR CAUGHT] ❌❌❌');
+      console.log('⏰ [ERROR TIME]:', new Date().toISOString());
+      console.log('🔄 [RETRY ATTEMPT]:', retryCount);
+
+      // Full error object
+      console.log('📦 [FULL ERROR OBJECT]:', JSON.stringify(error, null, 2));
+
+      // Error message and code
+      console.log('❌ [ERROR MESSAGE]:', error.message);
+      console.log('❌ [ERROR CODE]:', error.code);
+      console.log('❌ [ERROR NAME]:', error.name);
+
+      // Network-specific errors
+      console.log('🌐 [ERROR CONFIG]:', {
+        method: error.config?.method,
+        url: error.config?.url,
+        timeout: error.config?.timeout,
+        headers: error.config?.headers,
+      });
+
+      // Response information
+      console.log('📥 [RESPONSE STATUS]:', error.response?.status);
+      console.log('📥 [RESPONSE STATUS TEXT]:', error.response?.statusText);
+      console.log('📥 [RESPONSE DATA]:', error.response?.data);
+      console.log('📥 [RESPONSE HEADERS]:', error.response?.headers);
+
+      // Request information
+      console.log('📤 [REQUEST]:', {
+        method: error.request?.method,
+        url: error.request?.url,
+        timeout: error.request?.timeout,
+        responseType: error.request?.responseType,
+      });
+
+      // Platform-specific error details
+      if (error.response === undefined && error.request === undefined) {
+        console.log(
+          '⚠️  [ERROR TYPE]: Client setup error (no network request made)',
+        );
+      } else if (error.response === undefined) {
+        console.log(
+          '⚠️  [ERROR TYPE]: Network error (request sent but no response)',
+        );
+        console.log('🔍 [NETWORK DETAILS]:', {
+          readyState: error.request?.readyState,
+          status: error.request?.status,
+          statusText: error.request?.statusText,
+        });
+      } else {
+        console.log('⚠️  [ERROR TYPE]: Server responded with error');
+      }
+
+      console.log('❌❌❌ [END ERROR LOG] ❌❌❌\n');
+
+      let errorMessage = 'Network error occurred';
+      let canRetry = false;
+
+      console.log('\n🔍 [ERROR CLASSIFICATION]');
+      if (error.code === 'ECONNABORTED') {
+        console.log('📍 Diagnosis: Request timeout');
+        errorMessage = 'Request timeout. Server took too long to respond.';
+        canRetry = true;
+      } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
+        console.log('📍 Diagnosis: Cannot connect to server');
+        errorMessage =
+          'Cannot connect to server. Check your internet connection.';
+        canRetry = true;
+      } else if (
+        error.message === 'Network Error' ||
+        error.code === 'ERR_NETWORK'
+      ) {
+        console.log('📍 Diagnosis: Network connection failed');
+        errorMessage =
+          'Network connection failed. Check internet and try again.';
+        canRetry = true;
+      } else if (error.response?.status === 401) {
+        console.log(
+          '📍 Diagnosis: Unauthorized - Session expired or invalid token',
+        );
+        errorMessage = 'Session expired. Please login again.';
+      } else if (error.response?.status === 403) {
+        console.log('📍 Diagnosis: Forbidden - Permission denied');
+        errorMessage = 'Permission denied. You cannot update this profile.';
+      } else if (error.response?.status === 404) {
+        console.log('📍 Diagnosis: Not Found - API endpoint incorrect');
+        errorMessage = 'Profile endpoint not found. Check API configuration.';
+      } else if (error.response?.status === 500) {
+        console.log('📍 Diagnosis: Server error');
+        errorMessage = 'Server error. Please try again later.';
+        canRetry = true;
+      } else if (error.response?.data?.message) {
+        console.log('📍 Diagnosis: Server returned error message');
+        errorMessage = error.response.data.message;
+      } else {
+        console.log('📍 Diagnosis: Unknown error -', error.message);
+        errorMessage = error.message || 'Unknown error occurred';
+      }
+
+      console.log('💬 [ERROR MESSAGE SHOWN]:', errorMessage);
+      console.log('🔄 [CAN RETRY]:', canRetry);
+      console.log('🔍 [ERROR CLASSIFICATION END]\n');
+
+      const alertButtons = [
         {
           text: 'Cancel',
           style: 'cancel',
         },
-        {
-          text: 'Continue',
-          style: 'destructive',
+      ];
+
+      // Allow retry if network error and haven't tried too many times
+      if (canRetry && retryCount < 2) {
+        alertButtons.unshift({
+          text: 'Retry',
           onPress: () => {
-            Alert.alert(
-              '⚠️ Final Warning',
-              'This process is irreversible.\n\nAre you absolutely sure you want to delete this account?',
-              [
-                {
-                  text: 'No, Keep Account',
-                  style: 'cancel',
-                },
-                {
-                  text: 'Yes, Delete Forever',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      const token = await AsyncStorage.getItem('accessToken');
-
-                      await axios.put(
-                        `${BASE_URL}member/delete/${userId}`,
-                        {},
-                        {
-                          headers: {
-                            Authorization: `Bearer ${token}`,
-                          },
-                        },
-                      );
-
-                      Alert.alert(
-                        'Account Deleted',
-                        'Your account has been deleted successfully.',
-                      );
-
-                      await AsyncStorage.clear();
-
-                      // navigation.replace('Login');
-                    } catch (error) {
-                      console.log(error.response?.data);
-                      Alert.alert('Error', 'Failed to delete account');
-                    }
-                  },
-                },
-              ],
-            );
+            setTimeout(() => saveProfile(retryCount + 1), 1000);
           },
-        },
-      ],
-    );
+        });
+      } else if (canRetry) {
+        alertButtons.unshift({
+          text: 'Try Again',
+          onPress: () => saveProfile(0),
+        });
+      }
+
+      Alert.alert('Update Failed', errorMessage, alertButtons);
+    } finally {
+      setSaving(false);
+    }
   };
+ const deleteProfile = async () => {
+  Alert.alert(
+    'Request For Profile Deletion',
+    'Do you want to delete your account?',
+    [
+      {
+        text: 'No',
+        style: 'cancel',
+      },
+      {
+        text: 'Yes',
+        onPress: () => {
+          Alert.alert(
+            'Warning',
+            'This action is not reversible. Are you sure?',
+            [
+              {
+                text: 'No',
+                style: 'cancel',
+              },
+              {
+                text: 'Yes',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    const token =
+                      await AsyncStorage.getItem('accessToken');
+
+                    await axios.put(
+                      `${BASE_URL}member/delete/${userId}`,
+                      {},
+                      {
+                        headers: {
+                          Authorization: `Bearer ${token}`,
+                        },
+                      },
+                    );
+
+                    Alert.alert(
+                      'Profile Deleted',
+                      'Your profile deletion request has been submitted successfully.',
+                    );
+
+                    await AsyncStorage.clear();
+
+                    // navigation.replace('Login');
+                  } catch (error) {
+                    console.log(error.response?.data);
+                    Alert.alert(
+                      'Error',
+                      'Failed to delete profile',
+                    );
+                  }
+                },
+              },
+            ],
+          );
+        },
+      },
+    ],
+  );
+};
 
   const SectionCard = ({
     title,
@@ -285,13 +628,12 @@ const EditProfileScreen = () => {
   }) => {
     const isOpen = expandedSection === sectionKey;
 
-    const handleSectionPress = useCallback(() => {
-      setExpandedSection(isOpen ? null : sectionKey);
-    }, [isOpen, sectionKey]);
-
     return (
       <View style={styles.sectionCard}>
-        <TouchableOpacity activeOpacity={0.7} onPress={handleSectionPress}>
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => setExpandedSection(isOpen ? null : sectionKey)}
+        >
           <View style={styles.sectionTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>{title}</Text>
@@ -316,27 +658,18 @@ const EditProfileScreen = () => {
 
   const renderInput = (label, key, multiline = false) => {
     return (
-      <View style={{ marginBottom: 16 }}>
-        <Text style={styles.label}>{label}</Text>
-
-        <TextInput
-          multiline={multiline}
-          textAlignVertical={multiline ? 'top' : 'center'}
-          placeholder={`Enter ${label}`}
-          placeholderTextColor="#9CA3AF"
-          value={profileForm[key]}
-          editable={true}
-          scrollEnabled={true}
-          selectTextOnFocus={false}
-          style={[styles.input, multiline && { height: 110, paddingTop: 14 }]}
-          onChangeText={text =>
-            setProfileForm(prevState => ({
-              ...prevState,
-              [key]: text,
-            }))
+      <TextInputField
+        key={key}
+        label={label}
+        defaultValue={profileForm[key] || ''}
+        multiline={multiline}
+        onChangeText={text => handleInputChange(key, text)}
+        inputRef={ref => {
+          if (ref) {
+            inputRefs.current[key] = ref;
           }
-        />
-      </View>
+        }}
+      />
     );
   };
 

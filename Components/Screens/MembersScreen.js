@@ -97,41 +97,30 @@ const MembersScreen = ({ navigation, route }) => {
   };
 
   const openMemberWebsite = async item => {
-    if (item.websiteSlug) {
-      const url = getSiteUrl(item.websiteSlug);
-      if (url) {
-        return Linking.openURL(url).catch(() =>
-          Alert.alert('Unable to open website'),
-        );
-      }
-    }
-
-    if (item.website && item.website.trim()) {
-      const rawUrl = item.website.trim();
-      const url = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
-      return Linking.openURL(url).catch(() =>
-        Alert.alert('Unable to open website'),
-      );
-    }
-
     try {
+      console.log('USER ID:', item._id);
+
       const response = await fetch(`${BASE_URL}website/website/${item._id}`);
+
       const json = await response.json();
+
+      console.log('WEBSITE RESPONSE:', json);
+
       if (json.success && json.website?.slug) {
-        const url = getSiteUrl(json.website.slug);
-        if (url) {
-          return Linking.openURL(url).catch(() =>
-            Alert.alert('Unable to open website'),
-          );
-        }
+        const url = `${BASE_URL.replace(/\/api\/?$/, '')}/site/${
+          json.website.slug
+        }`;
+
+        console.log('OPEN URL:', url);
+
+        Linking.openURL(url);
+
+        return;
       }
-      Alert.alert(
-        'Website not found',
-        'This member has not created a website yet.',
-      );
+
+      Alert.alert('Website not found');
     } catch (error) {
-      console.log(error);
-      Alert.alert('Error', 'Unable to fetch website details.');
+      console.log('WEBSITE ERROR:', error);
     }
   };
 
@@ -169,7 +158,11 @@ const MembersScreen = ({ navigation, route }) => {
               <Image
                 source={
                   item.profileImage
-                    ? { uri: item.profileImage }
+                    ? {
+                        uri:
+                          BASE_URL.replace('/api/', '/') +
+                          item.profileImage.replace(/\\/g, '/'),
+                      }
                     : require('../Images/user.png')
                 }
                 style={styles.profileImage}
@@ -224,13 +217,35 @@ const MembersScreen = ({ navigation, route }) => {
 
                 <TouchableOpacity
                   activeOpacity={0.9}
-                  style={[
-                    styles.smallButton,
-                    hasWebsite
-                      ? styles.websiteButton
-                      : styles.websiteButtonDisabled,
-                  ]}
-                  onPress={() => openMemberWebsite(item)}
+                  style={[styles.smallButton, styles.websiteButton]}
+                  onPress={async () => {
+                    console.log('MEMBER DATA:', item);
+
+                    try {
+                      const response = await fetch(
+                        `${BASE_URL}website/website/${item._id}`,
+                      );
+
+                      const json = await response.json();
+
+                      console.log('WEBSITE RESPONSE:', json);
+
+                      if (json.success && json.website?.slug) {
+                        const url = `${BASE_URL.replace(
+                          /\/api\/?$/,
+                          '',
+                        )}/site/${json.website.slug}`;
+
+                        console.log('OPEN URL:', url);
+
+                        Linking.openURL(url);
+                      } else {
+                        Alert.alert('Website not found');
+                      }
+                    } catch (error) {
+                      console.log('ERROR:', error);
+                    }
+                  }}
                 >
                   <Text style={styles.smallButtonText}>View Website</Text>
                 </TouchableOpacity>

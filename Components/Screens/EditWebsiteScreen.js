@@ -18,8 +18,6 @@ import {
   Dimensions,
 } from 'react-native';
 
-import { Picker } from '@react-native-picker/picker';
-
 import { launchImageLibrary } from 'react-native-image-picker';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -100,13 +98,11 @@ const EditWebsiteScreen = () => {
     industry: '',
     businessCategory: '',
     growthOpportunities: '',
-    website: '',
-    linkedin: '',
-    instagram: '',
+
     city: '',
   });
 
-  const THEME_OPTIONS = ['Modern', 'Dark', 'Minimal', 'Card', 'Hero'];
+  const THEME_OPTIONS = ['Modern'];
 
   // ================= LOAD =================
 
@@ -143,34 +139,56 @@ const EditWebsiteScreen = () => {
   const uploadMedia = async (asset, type) => {
     if (!asset?.uri) return null;
 
+    const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
+
+    if (type === 'video') {
+      console.log('VIDEO SIZE:', asset.fileSize / 1024 / 1024, 'MB');
+
+      if (asset.fileSize > MAX_VIDEO_SIZE) {
+        Alert.alert('Video Too Large', 'Maximum video size is 500 MB');
+        return null;
+      }
+    }
+
     const formData = new FormData();
+
     formData.append('file', {
-      uri: asset.uri,
-      type: asset.type || (type === 'video' ? 'video/mp4' : 'image/jpeg'),
-      name: asset.fileName || (type === 'video' ? 'video.mp4' : 'image.jpg'),
+      uri:
+        Platform.OS === 'android'
+          ? asset.uri
+          : asset.uri.replace('file://', ''),
+
+      type: asset.type || 'video/mp4',
+
+      name: asset.fileName || `video_${Date.now()}.mp4`,
     });
 
     try {
       const uploadUrl = `${BASE_URL}website/${
         type === 'video' ? 'upload-video' : 'upload-image'
       }`;
+
       const response = await axios.post(uploadUrl, formData, {
         headers: {
+          Accept: 'application/json',
           'Content-Type': 'multipart/form-data',
         },
+
+        timeout: 1000 * 60 * 15,
+
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
       });
 
-      return response?.data?.url || null;
-    } catch (err) {
-      console.log('MEDIA UPLOAD ERROR:', err?.response?.data || err);
-      Alert.alert(
-        'Upload Failed',
-        'Unable to upload media. Please try again or check your network.',
-      );
+      return response.data.url;
+    } catch (error) {
+      console.log('UPLOAD ERROR', error.response?.data || error.message);
+
+      Alert.alert('Upload Failed', error.message);
+
       return null;
     }
   };
-
   const normalizeImage = image => {
     if (!image) return null;
 
@@ -217,9 +235,18 @@ const EditWebsiteScreen = () => {
 
       setEditWebsiteForm({
         company: site?.company || userData?.companyName || '',
-        services: normalizeItems(site?.serviceItems),
+        services: (site?.serviceItems || []).map(item => ({
+          ...item,
+          image: item.image
+            ? {
+                uri: getAssetUrl(
+                  typeof item.image === 'object' ? item.image.uri : item.image,
+                ),
+              }
+            : null,
+        })),
         about: site?.about || userData?.aboutBusiness || '',
-        theme: site?.theme || 'Modern',
+        theme: 'Modern',
 
         heroTitle: site?.heroTitle || userData?.uniqueBusiness || '',
         heroHighlight: site?.heroHighlight || userData?.tagline || '',
@@ -234,9 +261,7 @@ const EditWebsiteScreen = () => {
           site?.businessCategory || userData?.businessCategory || '',
         growthOpportunities:
           site?.growthOpportunities || userData?.growthOpportunities || '',
-        website: site?.website || userData?.website || '',
-        linkedin: site?.linkedin || userData?.linkedin || '',
-        instagram: site?.instagram || userData?.instagram || '',
+
         city: site?.city || userData?.city || '',
       });
 
@@ -381,26 +406,32 @@ const EditWebsiteScreen = () => {
         console.log('SELECTED VIDEO:', asset);
 
         Alert.alert('Info', 'Uploading video...');
-
         const uploadedUrl = await uploadMedia(asset, 'video');
 
-        console.log('VIDEO URL FROM SERVER:', uploadedUrl);
+        if (!uploadedUrl) return;
 
-        if (!uploadedUrl) {
-          Alert.alert('Error', 'Video upload failed');
-          return;
-        }
+        // remove previous video
+        setHeroVideo(null);
+
+        setEditWebsiteForm(prev => ({
+          ...prev,
+          heroVideo: null,
+        }));
+
+        // add new video
 
         setHeroVideo({
           uri: uploadedUrl,
           type: asset.type,
-          name: asset.fileName || 'video.mp4',
+          name: asset.fileName,
         });
 
         setEditWebsiteForm(prev => ({
           ...prev,
           heroVideo: uploadedUrl,
         }));
+
+        Alert.alert('Success', 'Video Updated');
 
         console.log('HERO VIDEO SAVED:', uploadedUrl);
 
@@ -412,6 +443,9 @@ const EditWebsiteScreen = () => {
     launchImageLibrary(
       {
         mediaType: 'video',
+        selectionLimit: 1,
+        includeExtra: true,
+        videoQuality: 'high',
       },
       async response => {
         if (response.didCancel) return;
@@ -573,6 +607,12 @@ const EditWebsiteScreen = () => {
         platform: item.platform || '',
       }));
 
+      const formattedServices = editWebsiteForm.services.map(item => ({
+        title: item.title,
+        description: item.description,
+        image: item.image?.uri || item.image || '',
+      }));
+
       const payload = {
         // ================= BASIC =================
 
@@ -582,7 +622,7 @@ const EditWebsiteScreen = () => {
 
         websiteMode,
 
-        theme: editWebsiteForm.theme,
+        theme: 'Modern',
 
         // ================= HERO =================
 
@@ -599,8 +639,7 @@ const EditWebsiteScreen = () => {
         about: editWebsiteForm.about,
 
         // ================= SERVICES =================
-
-        serviceItems: editWebsiteForm.services,
+        serviceItems: formattedServices,
 
         // ================= PRODUCTS =================
 
@@ -623,12 +662,6 @@ const EditWebsiteScreen = () => {
         businessCategory: editWebsiteForm.businessCategory,
 
         growthOpportunities: editWebsiteForm.growthOpportunities,
-
-        website: editWebsiteForm.website,
-
-        linkedin: editWebsiteForm.linkedin,
-
-        instagram: editWebsiteForm.instagram,
 
         city: editWebsiteForm.city,
 
@@ -913,7 +946,14 @@ const EditWebsiteScreen = () => {
             onPress={pickLogo}
           >
             {logo ? (
-              <Image source={logo} style={styles.logo} resizeMode="contain" />
+              <Image
+                source={{
+                  uri: logo?.uri || logo,
+                }}
+                style={styles.logo}
+                resizeMode="contain"
+                onError={e => console.log('LOGO ERROR', e.nativeEvent)}
+              />
             ) : (
               <>
                 <Text style={styles.logoPickerIcon}>⬆️</Text>
@@ -952,7 +992,7 @@ const EditWebsiteScreen = () => {
 
           {/* ================= VIDEOS SECTION ================= */}
 
-          <Text style={styles.sectionTitle}>Promotional Videos</Text>
+          {/* <Text style={styles.sectionTitle}>Promotional Videos</Text>
 
           <Text style={styles.helperText}>
             Add videos to showcase your products or services
@@ -1034,12 +1074,14 @@ const EditWebsiteScreen = () => {
                   {item.thumbnail && (
                     <Image
                       source={{
-                        uri: item.thumbnail.uri,
+                        uri:
+                          typeof item.thumbnail === 'string'
+                            ? item.thumbnail
+                            : item.thumbnail?.uri,
                       }}
                       style={styles.cardImage}
                     />
                   )}
-
                   <Text style={styles.videoCardTitle}>{item.title}</Text>
 
                   <Text style={styles.videoCardDesc}>{item.description}</Text>
@@ -1054,7 +1096,7 @@ const EditWebsiteScreen = () => {
                 </View>
               ))}
             </>
-          )}
+          )} */}
 
           {/* ================= SERVICES ================= */}
 
@@ -1095,14 +1137,24 @@ const EditWebsiteScreen = () => {
                 onPress={pickServiceImage}
               >
                 {newServiceItem.image ? (
-                  <Image
-                    source={normalizeImage(newServiceItem.image)}
-                    style={styles.serviceImage}
-                  />
+                  <>
+                    <Image
+                      source={normalizeImage(newServiceItem.image)}
+                      style={styles.serviceImage}
+                    />
+
+                    <View style={styles.uploadedBadge}>
+                      <Text style={styles.uploadedText}>✓ Uploaded</Text>
+                    </View>
+                  </>
                 ) : (
-                  <Text style={styles.imagePickerText}>
-                    Upload Service Image
-                  </Text>
+                  <View style={styles.placeholderContainer}>
+                    <Text style={styles.uploadIcon}>📷</Text>
+                    <Text style={styles.imagePickerText}>
+                      Tap to Upload Service Image
+                    </Text>
+                    <Text style={styles.helperText}>JPG, PNG supported</Text>
+                  </View>
                 )}
               </TouchableOpacity>
 
@@ -1335,57 +1387,6 @@ const EditWebsiteScreen = () => {
             }
           />
 
-          {/* WEBSITE */}
-
-          <Text style={styles.label}>Website</Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="Website"
-            placeholderTextColor="#94A3B8"
-            value={editWebsiteForm.website}
-            onChangeText={text =>
-              setEditWebsiteForm({
-                ...editWebsiteForm,
-                website: text,
-              })
-            }
-          />
-
-          <Text style={styles.label}>LinkedIn</Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="LinkedIn URL"
-            placeholderTextColor="#94A3B8"
-            value={editWebsiteForm.linkedin}
-            onChangeText={text =>
-              setEditWebsiteForm({
-                ...editWebsiteForm,
-                linkedin: text,
-              })
-            }
-          />
-
-          {/* INSTAGRAM */}
-
-          <Text style={styles.label}>Instagram</Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="Instagram URL"
-            placeholderTextColor="#94A3B8"
-            value={editWebsiteForm.instagram}
-            onChangeText={text =>
-              setEditWebsiteForm({
-                ...editWebsiteForm,
-                instagram: text,
-              })
-            }
-          />
-
-          {/* CITY */}
-
           <Text style={styles.label}>City</Text>
 
           <TextInput
@@ -1444,28 +1445,6 @@ const EditWebsiteScreen = () => {
               }))
             }
           />
-
-          {/* THEME */}
-
-          <Text style={styles.sectionTitle}>Website Theme</Text>
-
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={editWebsiteForm.theme}
-              onValueChange={itemValue =>
-                setEditWebsiteForm({
-                  ...editWebsiteForm,
-                  theme: itemValue,
-                })
-              }
-            >
-              {THEME_OPTIONS.map(theme => (
-                <Picker.Item key={theme} label={theme} value={theme} />
-              ))}
-            </Picker>
-          </View>
-
-          {/* BUTTONS */}
 
           <TouchableOpacity
             activeOpacity={0.9}
@@ -1861,6 +1840,31 @@ const styles = StyleSheet.create({
     fontSize: 15,
 
     fontWeight: '900',
+  },
+  uploadedBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: '#16A34A',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+
+  uploadedText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+
+  placeholderContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  uploadIcon: {
+    fontSize: 40,
+    marginBottom: 10,
   },
 
   // ================= CARD =================

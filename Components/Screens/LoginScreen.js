@@ -15,7 +15,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASE_URL } from '@env';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-
 // const rawApiUrl =  '192.168.14.149:5001/api/';
 const API_URL = BASE_URL;
 
@@ -50,7 +49,7 @@ export default function LoginScreen({ navigation }) {
       console.log('👉 Payload:', {
         email: email.trim(),
         password: password.trim(),
-      }); 
+      });
 
       const response = await fetch(`${API_URL}auth/login`, {
         method: 'POST',
@@ -185,10 +184,11 @@ export default function LoginScreen({ navigation }) {
       console.log('📨 Forgot Password Response Data:', data);
 
       if (res.ok && data.success) {
-        Alert.alert(
-          'Success',
-          'A reset link was sent to your email. Open it on your phone to continue.',
-        );
+        if (res.ok && data.success) {
+          navigation.navigate('VerifyResetOTPScreen', {
+            email: email.trim(),
+          });
+        }
       } else {
         Alert.alert('Error', data.message || 'Unable to send reset link');
       }
@@ -240,8 +240,17 @@ export default function LoginScreen({ navigation }) {
             value={password}
             onChangeText={setPassword}
           />
-          <TouchableOpacity onPress={() => setSecure(!secure)}>
-            <Icon name={secure ? 'eye-off' : 'eye'} size={20} color="#000" />
+          <TouchableOpacity
+            onPress={() => setSecure(!secure)}
+            style={styles.eyeButton}
+            hitSlop={{
+              top: 20,
+              bottom: 20,
+              left: 20,
+              right: 20,
+            }}
+          >
+            <Icon name={secure ? 'eye-off' : 'eye'} size={24} color="#000" />
           </TouchableOpacity>
         </View>
         <TouchableOpacity

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, View, Text, StyleSheet } from 'react-native';
+import { Linking } from 'react-native';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
@@ -20,13 +21,14 @@ import EditWebsiteScreen from './Components/Screens/EditWebsiteScreen';
 import EditProfileScreen from './Components/Screens/EditProfileScreen';
 import ProfileScreen from './Components/Screens/ProfileScreen';
 import MembersScreen from './Components/Screens/MembersScreen';
+import VerifyResetOTPScreen from './Components/Screens/VerifyResetOTPScreen';
+
 
 const Stack = createNativeStackNavigator();
 
 const navigationRef = React.createRef();
 
 const EXPIRY_TIME = 30 * 60 * 1000;
-
 const linking = {
   prefixes: ['gbn://'],
   config: {
@@ -38,6 +40,17 @@ const linking = {
 
 export default function App() {
   const [isProtected, setIsProtected] = useState(false);
+  useEffect(() => {
+    Linking.getInitialURL().then(url => {
+      console.log('INITIAL URL =', url);
+    });
+
+    const sub = Linking.addEventListener('url', event => {
+      console.log('DEEP LINK URL =', event.url);
+    });
+
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener(
@@ -115,10 +128,8 @@ export default function App() {
             name="EditWebsiteScreen"
             component={EditWebsiteScreen}
           />
-          <Stack.Screen
-            name="MembersScreen"
-            component={MembersScreen}
-          />
+          <Stack.Screen name="MembersScreen" component={MembersScreen} />
+          <Stack.Screen name="VerifyResetOTPScreen" component={VerifyResetOTPScreen} />
         </Stack.Navigator>
       </NavigationContainer>
 

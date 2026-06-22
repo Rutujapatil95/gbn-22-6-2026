@@ -9,21 +9,21 @@ import {
   Dimensions,
 } from 'react-native';
 import { BASE_URL } from '@env';
+import Icon from 'react-native-vector-icons/Ionicons';
 
 const API_URL = BASE_URL;
 const { width } = Dimensions.get('window');
 const scale = size => (width / 375) * size;
 
 export default function ResetPasswordScreen({ route, navigation }) {
-  const token = route?.params?.token;
+  const email = route?.params?.email;
 
-  console.log('🔑 ResetPasswordScreen - Received token:', token);
-  console.log('🔑 Route params:', route?.params);
-  console.log('🔑 Token length:', token?.length);
-  console.log('🔑 Token type:', typeof token);
+  console.log('EMAIL:', email);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [securePassword, setSecurePassword] = useState(true);
+  const [secureConfirmPassword, setSecureConfirmPassword] = useState(true);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -38,24 +38,21 @@ export default function ResetPasswordScreen({ route, navigation }) {
       return;
     }
 
-    if (!token) {
-      Alert.alert('Error', 'Invalid token');
+    if (!email) {
+      Alert.alert('Error', 'Invalid email');
       return;
     }
 
     setIsLoading(true);
 
     try {
-      console.log('TOKEN:', token);
-      console.log('📤 Sending reset request with token:', token);
-
       const res = await fetch(`${API_URL}auth/reset-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          token,
+          email,
           password,
           confirmPassword,
         }),
@@ -111,24 +108,48 @@ export default function ResetPasswordScreen({ route, navigation }) {
         <TextInput
           placeholder="New Password"
           placeholderTextColor="#000"
-          secureTextEntry
+          secureTextEntry={securePassword}
           style={styles.input}
           value={password}
           onChangeText={setPassword}
           editable={!isLoading}
         />
+
+        <TouchableOpacity
+          style={styles.eyeButton}
+          onPress={() => setSecurePassword(!securePassword)}
+          hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
+        >
+          <Icon
+            name={securePassword ? 'eye-off' : 'eye'}
+            size={24}
+            color="#000"
+          />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.inputBox}>
         <TextInput
           placeholder="Confirm Password"
           placeholderTextColor="#000"
-          secureTextEntry
+          secureTextEntry={secureConfirmPassword}
           style={styles.input}
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           editable={!isLoading}
         />
+
+        <TouchableOpacity
+          style={styles.eyeButton}
+          onPress={() => setSecureConfirmPassword(!secureConfirmPassword)}
+          hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
+        >
+          <Icon
+            name={secureConfirmPassword ? 'eye-off' : 'eye'}
+            size={24}
+            color="#000"
+          />
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity
@@ -163,13 +184,20 @@ const styles = StyleSheet.create({
     marginBottom: scale(24),
   },
   inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#fff',
     borderRadius: scale(16),
     paddingHorizontal: scale(14),
-    paddingVertical: scale(8),
     marginBottom: scale(16),
     borderWidth: 1,
     borderColor: '#dde2ea',
+  },
+  eyeButton: {
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   input: {
     height: scale(48),

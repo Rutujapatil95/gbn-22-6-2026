@@ -358,7 +358,7 @@ const PreviewScreen = ({html, onClose, company, slug}) => {
           <View style={styles.headerButtons}>
             <TouchableOpacity
               style={styles.shareButton}
-              onPress={shareWebsite}>
+              onPress={shareWebsite}>   
               <Text style={styles.shareButtonText}>🔗 Share</Text>
             </TouchableOpacity>
 
